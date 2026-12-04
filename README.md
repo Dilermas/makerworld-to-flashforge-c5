@@ -1,5 +1,7 @@
 # MakerWorld to FlashForge C5
 
+**[Instalar pela Chrome Web Store / Install from the Chrome Web Store](https://chromewebstore.google.com/detail/makerworld-to-flashforge/kbogahfogifcbjiadpchhbnipfcognkc)**
+
 Extensão para Chrome (e outros navegadores Chromium) que converte os perfis de
 impressão do **MakerWorld** e projetos do **Bambu Studio** em projetos nativos do
 **Flash Studio** para a **FlashForge Creator 5** e **Creator 5 Pro**.
@@ -61,7 +63,12 @@ ajustes do autor ao abrir o projeto.
 Tudo roda **no seu navegador**: nenhum arquivo é enviado para servidor nenhum,
 não precisa de conta nem de programa extra.
 
-## Instalação (modo desenvolvedor)
+## Instalação
+
+O jeito mais fácil é pela [Chrome Web Store](https://chromewebstore.google.com/detail/makerworld-to-flashforge/kbogahfogifcbjiadpchhbnipfcognkc): um clique em
+**Usar no Chrome** e as atualizações chegam sozinhas.
+
+### Modo desenvolvedor (a partir do código)
 
 1. Baixe o ZIP da versão mais recente e descompacte numa pasta que não vai apagar
    (ex.: `Documentos\Extensoes\makerworld-to-flashforge`).
