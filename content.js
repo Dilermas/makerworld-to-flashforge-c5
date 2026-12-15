@@ -1,4 +1,4 @@
-// MakerWorld → FlashForge Creator 5 (Flash Studio) content script
+// MakerWorld → FlashForge (Flash Studio) content script
 // Baseado na extensao "MakerWorld to Snapmaker U1" (Dragon2203, gwmeek, thadius83).
 // A conversao roda toda no navegador via converter.js + ff_engine.js + JSZip.
 
@@ -43,21 +43,48 @@ function createButtonIconSvg(state) {
     document.documentElement.lang || navigator.language || ''
   );
 
+  // Modelo escolhido nas opcoes (lista em FF_BRAND.models): aparece no botao.
+  let ffPrinterModel = SETTING_DEFAULTS.printerModel;
+  const ffModelShort = () => ffBrandModel(ffPrinterModel).label;
+  const ffModelFull = () => (ffModelShort().startsWith(FF_BRAND.vendor) ? '' : FF_BRAND.vendor + ' ') + ffModelShort();
+
   const UI_TEXT = UI_PT
     ? {
-        printerTab: 'FlashForge C5',
-        ready: 'Converter para FlashForge C5',
+        printerTab: FF_BRAND.vendor,
+        get ready() { return 'Converter para ' + ffModelFull(); },
         converting: 'Convertendo perfil',
-        success: 'Projeto da C5 pronto',
+        get success() { return 'Projeto da ' + ffModelShort() + ' pronto'; },
         error: 'Falha na conversão',
       }
     : {
-        printerTab: 'FlashForge C5',
-        ready: 'Convert to FlashForge C5',
+        printerTab: FF_BRAND.vendor,
+        get ready() { return 'Convert to ' + ffModelFull(); },
         converting: 'Converting profile',
-        success: 'C5 project ready',
+        get success() { return ffModelShort() + ' project ready'; },
         error: 'Conversion failed',
       };
+
+  function ffApplyPrinterModel(model) {
+    if (!model || model === ffPrinterModel || !FF_BRAND.models.some(m => m.id === model)) return;
+    const before = UI_TEXT.ready;
+    ffPrinterModel = model;
+    document.querySelectorAll('.ff-convert-button__label').forEach((el) => {
+      if (el.textContent === before) el.textContent = UI_TEXT.ready;
+    });
+    document.querySelectorAll('.ff-chip').forEach((el) => { el.title = UI_TEXT.ready; });
+    document.querySelectorAll('.ff-chip__text').forEach((el) => { el.textContent = ffModelFull(); });
+  }
+
+  try {
+    chrome.storage.sync.get({ printerModel: SETTING_DEFAULTS.printerModel }, (r) => {
+      if (!chrome.runtime?.lastError) ffApplyPrinterModel(r && r.printerModel);
+    });
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'sync' && changes.printerModel) ffApplyPrinterModel(changes.printerModel.newValue);
+    });
+  } catch (error) {
+    console.warn('[FF Extension] Could not read the printer model setting:', error);
+  }
 
   let u1ModeActive       = false;
   let injectedSlide      = null;
@@ -108,7 +135,7 @@ function createButtonIconSvg(state) {
           chrome.storage.sync.get(defaults, (result) => {
             if (chrome.runtime?.lastError) {
               console.warn(
-                '[C5 Extension] sync storage read failed, using defaults:',
+                '[FF Extension] sync storage read failed, using defaults:',
                 chrome.runtime.lastError.message
               );
               resolve({ ...defaults });
@@ -121,13 +148,13 @@ function createButtonIconSvg(state) {
       }
     } catch (error) {
       console.warn(
-        '[C5 Extension] sync storage read failed, using defaults:',
+        '[FF Extension] sync storage read failed, using defaults:',
         error
       );
     }
 
     console.warn(
-      '[C5 Extension] extension sync storage unavailable, using defaults'
+      '[FF Extension] extension sync storage unavailable, using defaults'
     );
 
     return { ...defaults };
@@ -159,7 +186,7 @@ function createButtonIconSvg(state) {
                   chrome.runtime?.lastError
                 ) {
                   console.warn(
-                    '[C5 Extension] sync storage write failed:',
+                    '[FF Extension] sync storage write failed:',
                     chrome.runtime.lastError.message
                   );
 
@@ -175,7 +202,7 @@ function createButtonIconSvg(state) {
       }
     } catch (error) {
       console.warn(
-        '[C5 Extension] sync storage write failed:',
+        '[FF Extension] sync storage write failed:',
         error
       );
     }
@@ -283,7 +310,7 @@ function createButtonIconSvg(state) {
           chrome.storage.local.get(defaults, (result) => {
             if (chrome.runtime?.lastError) {
               console.warn(
-                '[C5 Extension] local storage read failed, using defaults:',
+                '[FF Extension] local storage read failed, using defaults:',
                 chrome.runtime.lastError.message
               );
               resolve({ ...defaults });
@@ -296,13 +323,13 @@ function createButtonIconSvg(state) {
       }
     } catch (error) {
       console.warn(
-        '[C5 Extension] local storage read failed, using defaults:',
+        '[FF Extension] local storage read failed, using defaults:',
         error
       );
     }
 
     console.warn(
-      '[C5 Extension] extension local storage unavailable, using defaults'
+      '[FF Extension] extension local storage unavailable, using defaults'
     );
 
     return { ...defaults };
@@ -362,6 +389,27 @@ function createButtonIconSvg(state) {
       width: 29px;
       height: 20px;
     }
+    .ff-chip__caret { font-size: 11px; opacity: .8; }
+    .ff-model-menu__sep { height: 1px; margin: 6px 4px; background: rgba(0,0,0,.10); }
+    .ff-model-menu {
+      position: fixed; z-index: 2147483000;
+      min-width: 210px; padding: 6px;
+      background: #fff; color: #222;
+      border: 1px solid rgba(0,0,0,.12); border-radius: 10px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.22);
+      font: 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .ff-model-menu__title {
+      padding: 6px 10px 4px; font-size: 12px; color: #777;
+    }
+    .ff-model-menu__item {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      width: 100%; height: auto; min-height: 0; margin: 0; padding: 8px 10px; border: 0; border-radius: 6px;
+      background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .ff-model-menu__item:hover { background: rgba(0,184,0,.10); }
+    .ff-model-menu__item[aria-checked="true"] { font-weight: 600; color: rgb(0,140,0); }
+    .ff-model-menu__item small { color: #888; font-weight: 400; }
     .ff-convert-button__icon {
       grid-column: 1;
       justify-self: end;
@@ -883,6 +931,137 @@ function createButtonIconSvg(state) {
     }
   }
 
+  // ── Escolha do modelo (seta dentro do botao) ─────────────────────────────────
+  const FF_MODELS = FF_BRAND.models.map(m => [m.id, m.label, m.bed]);
+  let ffModelMenu = null;
+
+  function ffSetMode(on) {
+    if (isConverting) return;
+    if ((u1ModeActive === true) !== on) setU1Mode(on);
+    updateU1FilterChip(document.querySelector('[data-ff-chip]'));
+    if (on) {
+      // Avisa as outras extensoes de conversao (C5, Kobra X, U1...)
+      // para desligarem o botao delas, como acontecia com as abas.
+      document.documentElement.setAttribute('data-mw-converter-active', 'ff');
+      document.dispatchEvent(new Event('mw-converter-active'));
+      turnOffSnapmakerU1Extension();
+    }
+  }
+
+  function ffCloseModelMenu() {
+    if (ffModelMenu) ffModelMenu.remove();
+    ffModelMenu = null;
+  }
+
+  function ffOpenModelMenu(anchor) {
+    ffCloseModelMenu();
+    const menu = document.createElement('div');
+    menu.className = 'ff-model-menu';
+    menu.setAttribute('role', 'menu');
+
+    const title = document.createElement('div');
+    title.className = 'ff-model-menu__title';
+    title.textContent = UI_PT ? 'Minha impressora' : 'My printer';
+    menu.append(title);
+
+    FF_MODELS.forEach(([value, name, bed]) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'ff-model-menu__item';
+      item.setAttribute('role', 'menuitemradio');
+      const current = u1ModeActive === true && value === ffPrinterModel;
+      item.setAttribute('aria-checked', String(current));
+      item.dataset.ffModel = value;
+      const left = document.createElement('span');
+      left.textContent = (current ? '\u2713 ' : '') + name;
+      const right = document.createElement('small');
+      right.textContent = bed;
+      item.append(left, right);
+      menu.append(item);
+    });
+
+    if (u1ModeActive === true) {
+      const sep = document.createElement('div');
+      sep.className = 'ff-model-menu__sep';
+      const off = document.createElement('button');
+      off.type = 'button';
+      off.className = 'ff-model-menu__item';
+      off.setAttribute('role', 'menuitem');
+      off.dataset.ffModel = 'off';
+      off.textContent = UI_PT ? 'Desligar a conversão' : 'Turn conversion off';
+      menu.append(sep, off);
+    }
+
+    document.body.append(menu);
+    const r = anchor.getBoundingClientRect();
+    const w = menu.offsetWidth;
+    const h = menu.offsetHeight;
+    let left = Math.min(r.left, window.innerWidth - w - 8);
+    left = Math.max(8, left);
+    let top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    ffModelMenu = menu;
+  }
+
+  // Na janela e em captura: roda antes do MakerWorld e do resto da extensao,
+  // para o clique na seta nao iniciar a conversao.
+  window.addEventListener('click', (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+
+    const item = target.closest('.ff-model-menu__item');
+    if (item) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const model = item.dataset.ffModel;
+      ffCloseModelMenu();
+      if (model === 'off') {
+        ffSetMode(false);
+        return;
+      }
+      ffApplyPrinterModel(model);
+      ffSetMode(true);
+      try {
+        chrome.storage.sync.set({ printerModel: model });
+      } catch (error) {
+        console.warn('[FF Extension] Could not save the printer model:', error);
+      }
+      return;
+    }
+
+    if (target.closest('.ff-model-menu')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+
+    const caret = target.closest('[data-ff-model-caret]');
+    if (caret) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (isConverting) return;
+      if (ffModelMenu) ffCloseModelMenu();
+      else ffOpenModelMenu(caret);
+      return;
+    }
+
+    ffCloseModelMenu();
+  }, true);
+
+  ['mousedown', 'mouseup', 'pointerdown', 'pointerup'].forEach((type) => {
+    window.addEventListener(type, (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && target.closest('[data-ff-model-caret], .ff-model-menu')) {
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') ffCloseModelMenu(); }, true);
+  window.addEventListener('scroll', ffCloseModelMenu, true);
+  window.addEventListener('resize', ffCloseModelMenu);
+
   // ── Button click interception ─────────────────────────────────────────────────
 
   // Reset a previous success/error result when the user interacts with
@@ -1338,7 +1517,7 @@ function createButtonIconSvg(state) {
 
       diagnostics.setMetadata({
         targetSlicer:
-          'Flash Studio',
+          FF_BRAND.slicer,
 
         printerModel:
           currentSettings.printerModel,
@@ -1349,8 +1528,6 @@ function createButtonIconSvg(state) {
         printProfileMode:
           currentSettings.printProfileMode,
 
-        filamentPresetMode:
-          currentSettings.filamentPresetMode,
       });
 
       diagnostics.completeStage(
@@ -1394,7 +1571,7 @@ function createButtonIconSvg(state) {
         ).replace(/\.3mf$/i, '');
 
       const outName =
-        baseName + (currentSettings.printerModel === 'Flashforge Creator 5 Pro' ? '-C5P.3mf' : '-C5.3mf');
+        baseName + '-' + ffBrandModel(currentSettings.printerModel || ffPrinterModel).label.replace(/\s+/g, '') + '.3mf';
 
       await downloadU1Output({
         converted,
@@ -1479,7 +1656,7 @@ function createButtonIconSvg(state) {
           '';
 
         console.warn(
-          '[C5 Extension] Could not build the copy-ready error report:',
+          '[FF Extension] Could not build the copy-ready error report:',
           reportError
         );
       }
@@ -1499,7 +1676,7 @@ function createButtonIconSvg(state) {
         );
       } catch (dropdownError) {
         console.warn(
-          '[C5 Extension] Could not display the error dropdown:',
+          '[FF Extension] Could not display the error dropdown:',
           dropdownError
         );
       }
@@ -2079,7 +2256,7 @@ function createButtonIconSvg(state) {
         );
     } catch (error) {
       console.warn(
-        '[C5 Extension] Could not read MakerWorld action preference:',
+        '[FF Extension] Could not read MakerWorld action preference:',
         error
       );
     }
@@ -2106,7 +2283,7 @@ function createButtonIconSvg(state) {
       }
     } catch (error) {
       console.warn(
-        '[C5 Extension] Could not restore MakerWorld action preference:',
+        '[FF Extension] Could not restore MakerWorld action preference:',
         error
       );
     }
@@ -2535,7 +2712,7 @@ function createButtonIconSvg(state) {
         await openMakerWorldDropdown(btn);
     } catch (openError) {
       console.warn(
-        '[C5 Extension] Could not open error dropdown:',
+        '[FF Extension] Could not open error dropdown:',
         openError
       );
 
@@ -2551,7 +2728,7 @@ function createButtonIconSvg(state) {
       nativeEntries.length < 2
     ) {
       console.warn(
-        '[C5 Extension] MakerWorld dropdown entries could not be identified.'
+        '[FF Extension] MakerWorld dropdown entries could not be identified.'
       );
 
       return;
@@ -2570,7 +2747,7 @@ function createButtonIconSvg(state) {
       )
     ) {
       console.warn(
-        '[C5 Extension] MakerWorld dropdown menu container could not be identified.'
+        '[FF Extension] MakerWorld dropdown menu container could not be identified.'
       );
 
       return;
@@ -2880,7 +3057,7 @@ function createButtonIconSvg(state) {
       }
 
       console.log(
-        '[C5 Extension] clicking:',
+        '[FF Extension] clicking:',
         item.textContent
           .trim()
           .slice(0, 40)
@@ -2962,7 +3139,7 @@ function createButtonIconSvg(state) {
   // mutation.
 
   const U1_WINDOW_MESSAGE_SOURCE =
-    'makerworld-to-flashforge-c5';
+    FF_BRAND.repo;
 
   const U1_UI_ADAPTER_VERSION =
     2;
@@ -3434,7 +3611,7 @@ function createButtonIconSvg(state) {
 
     const title =
       [
-        '[C5 Extension] MakerWorld UI Integration',
+        '[FF Extension] MakerWorld UI Integration',
         `Adapter v${report.adapterVersion}`,
         report.summary.code,
       ].join(' · ');
@@ -3521,7 +3698,7 @@ function createButtonIconSvg(state) {
     );
   } catch (error) {
     console.warn(
-      '[C5 Extension] Could not watch Debug Report setting changes:',
+      '[FF Extension] Could not watch Debug Report setting changes:',
       error
     );
   }
@@ -4050,6 +4227,7 @@ function createButtonIconSvg(state) {
 
           if (!u1ModeActive) {
             setU1Mode(true);
+            turnOffSnapmakerU1Extension();
           } else {
             updateButton();
           }
@@ -4195,7 +4373,7 @@ function createButtonIconSvg(state) {
 
     const wrapperId =
       [
-        'u1',
+        'ff',
         'repair',
         Date.now().toString(36),
         (
@@ -4696,6 +4874,38 @@ function createButtonIconSvg(state) {
     updateU1FilterChip(document.querySelector('[data-ff-chip]'));
   });
 
+  // A extensao MakerWorld to Snapmaker U1 nao conhece o aviso
+  // 'mw-converter-active': com as duas ligadas, cada uma reescreve o botao de
+  // download e o texto fica alternando. O botao dela e um alternador que
+  // informa o estado em aria-pressed.
+  const SNAPMAKER_U1_BUTTON = '[data-u1-dropdown-button]';
+
+  function turnOffSnapmakerU1Extension() {
+    document.querySelectorAll(SNAPMAKER_U1_BUTTON + '[aria-pressed="true"]').forEach(button => {
+      try {
+        button.click();
+      } catch (error) {
+        console.warn('[FF Extension] Could not turn off the Snapmaker U1 extension:', error);
+      }
+    });
+  }
+
+  // Quando o usuario liga a extensao do U1, a nossa sai de cena. Fase de
+  // captura: o botao dela interrompe a propagacao do clique.
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || !u1ModeActive || isConverting) return;
+    const target = event.target instanceof Element ? event.target.closest(SNAPMAKER_U1_BUTTON) : null;
+    if (!target || target.getAttribute('aria-pressed') === 'true') return;
+    setU1Mode(false);
+    updateU1FilterChip(document.querySelector('[data-ff-chip]'));
+  }, true);
+
+  // Garantia: enquanto a conversao estiver ligado, a extensao do U1 fica
+  // desligada, mesmo que tenha sido ligada antes ou por outro caminho.
+  setInterval(() => {
+    if (u1ModeActive && !isConverting) turnOffSnapmakerU1Extension();
+  }, 500);
+
   function ensureU1FilterChip(primaryButton) {
     const found = findU1FilterRow(primaryButton);
     if (!found) return null;
@@ -4722,23 +4932,18 @@ function createButtonIconSvg(state) {
         dot.setAttribute('aria-hidden', 'true');
 
         const text = document.createElement('span');
-        text.textContent = UI_TEXT.printerTab;
+        text.className = 'ff-chip__text';
+        text.textContent = ffModelFull();
 
-        button.append(dot, text);
-        button.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (isConverting) return;
-          const turningOn = !u1ModeActive;
-          setU1Mode(turningOn);
-          updateU1FilterChip(chip);
-          if (turningOn) {
-            // Avisa as outras extensoes de conversao (C5, Kobra X, SPARKX...)
-            // para desligarem o botao delas, como acontecia com as abas.
-            document.documentElement.setAttribute('data-mw-converter-active', 'ff');
-            document.dispatchEvent(new Event('mw-converter-active'));
-          }
-        });
+        const caret = document.createElement('span');
+        caret.className = 'ff-chip__caret';
+        caret.setAttribute('aria-hidden', 'true');
+        caret.textContent = '\u25BE';
+
+        // O clique abre a lista de modelos (tratado na janela, em captura).
+        button.setAttribute('data-ff-model-caret', '1');
+        button.setAttribute('aria-haspopup', 'menu');
+        button.append(dot, text, caret);
 
         chip.append(button);
         found.row.append(chip);
@@ -5037,7 +5242,7 @@ function createButtonIconSvg(state) {
 
     if (existingU1Slides.length > 1) {
       console.warn(
-        '[C5 Extension] Multiple FlashForge C5 printer entries detected in the active printer wrapper.'
+        '[FF Extension] Multiple printer entries detected in the active printer wrapper.'
       );
     }
 

@@ -7,7 +7,7 @@
 - **Fonte:** https://github.com/Dragon2203/makerworld-to-snapmaker-u1
 - **Licença:** MIT (ver `LICENSE`)
 
-Esta extensão é um fork adaptado para a FlashForge Creator 5. Reaproveita, com
+Esta extensão é um fork adaptado para as impressoras FlashForge (Creator 5, Creator 5 Pro e AD5X). Reaproveita, com
 alterações, a integração com o MakerWorld (`content.js`, `injected.js`), o
 download do arquivo convertido (`background.js`, `u1_output_download.js`,
 `u1_download_settings.js`) e o sistema de diagnóstico e relatório de erro

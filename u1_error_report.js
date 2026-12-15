@@ -1,4 +1,4 @@
-// MakerWorld → FlashForge Creator 5 conversion error report (herdado do MakerWorld to Snapmaker U1).
+// MakerWorld → FlashForge conversion error report (herdado do MakerWorld to Snapmaker U1).
 //
 // This module contains only presentation and report formatting.
 //
@@ -307,7 +307,7 @@ function buildU1ErrorReportText(
     );
 
   const lines = [
-    'MakerWorld to FlashForge C5 — Error Report',
+    'MakerWorld to FlashForge — Error Report',
     '',
     `Extension version: ${report.environment.converterVersion}`,
     `Browser: ${report.environment.browser}`,
@@ -531,7 +531,7 @@ function logU1ConversionError(
     report.summary.code;
 
   console.error(
-    `[C5 Extension] Conversion failed · ${code}`
+    `[FF Extension] Conversion failed · ${code}`
   );
 
   console.error(
@@ -540,12 +540,12 @@ function logU1ConversionError(
 
   if (report.summary.userAction) {
     console.info(
-      `[C5 Extension] Suggested action: ${report.summary.userAction}`
+      `[FF Extension] Suggested action: ${report.summary.userAction}`
     );
   }
 
   console.groupCollapsed(
-    `[C5 Error Report] ${code} · ${report.summary.stageLabel}`
+    `[FF Error Report] ${code} · ${report.summary.stageLabel}`
   );
 
   console.log(
@@ -642,7 +642,7 @@ function logU1ConversionError(
     );
 
   console.groupCollapsed(
-    `[C5 Copy-Ready Report] ${code}`
+    `[FF Copy-Ready Report] ${code}`
   );
 
   console.log(

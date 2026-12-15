@@ -183,7 +183,7 @@ function handleU1DeterminingFilename(
         chrome.runtime.lastError
       ) {
         console.warn(
-          '[C5 Extension] forced filename state read failed:',
+          '[FF Extension] forced filename state read failed:',
           chrome.runtime.lastError.message
         );
 
@@ -231,7 +231,7 @@ function handleU1DeterminingFilename(
 
       if (!expectedFilename) {
         console.warn(
-          '[C5 Extension] forced filename is empty'
+          '[FF Extension] forced filename is empty'
         );
 
         suggest();
@@ -295,7 +295,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 .lastError.message;
 
             console.warn(
-              '[C5 Extension] download failed:',
+              '[FF Extension] download failed:',
               error
             );
 
@@ -385,7 +385,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               );
 
               console.warn(
-                '[C5 Extension] download failed:',
+                '[FF Extension] download failed:',
                 error
               );
 
@@ -423,7 +423,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               .lastError.message;
 
           console.warn(
-            '[C5 Extension] forced filename state could not be stored:',
+            '[FF Extension] forced filename state could not be stored:',
             storageError
           );
 
@@ -541,7 +541,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             : String(error);
 
         console.warn(
-          '[C5 Extension] Firefox download failed:',
+          '[FF Extension] Firefox download failed:',
           message
         );
 

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "MakerWorld to FlashForge C5",
-  "version": "1.1.0",
-  "description": "Convert MakerWorld print profiles into Flash Studio projects for the FlashForge Creator 5, right in your browser.",
+  "name": "MakerWorld to FlashForge",
+  "version": "2.0.0",
+  "description": "Convert MakerWorld print profiles into Flash Studio projects for FlashForge printers (Creator 5, Creator 5 Pro, AD5X).",
   "icons": {
     "16": "assets/icons/icon16.png",
     "32": "assets/icons/icon32.png",
@@ -10,13 +10,17 @@
     "128": "assets/icons/icon128.png"
   },
   "action": {
-    "default_title": "MakerWorld to FlashForge C5",
+    "default_title": "MakerWorld to FlashForge",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "assets/icons/icon16.png",
       "32": "assets/icons/icon32.png"
     }
   },
-  "permissions": ["downloads", "storage"],
+  "permissions": [
+    "downloads",
+    "storage"
+  ],
   "host_permissions": [
     "https://makerworld.com/*",
     "https://makerworld.com.cn/*"
@@ -51,10 +55,8 @@
     {
       "resources": [
         "assets/*",
-        "assets/ff/*",
-        "assets/ff/machine/*",
-        "assets/ff/process/*",
-        "assets/ff/filament/*",
+        "assets/ff/*/*",
+        "assets/ff/*/*/*",
         "injected.js"
       ],
       "matches": [

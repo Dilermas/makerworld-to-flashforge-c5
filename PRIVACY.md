@@ -1,6 +1,6 @@
 # Privacidade / Privacy
 
-**MakerWorld to FlashForge C5**
+**MakerWorld to FlashForge**
 
 ## Português
 

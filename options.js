@@ -6,18 +6,20 @@
   const PT = /^pt/i.test(navigator.language || '');
 
   const EN = {
-    subtitle: 'Converts MakerWorld profiles and Bambu Studio projects into Flash Studio projects for the Creator 5.',
-    printerTitle: 'Printer', printerModel: 'Model', nozzle: 'Nozzle', nozzleAuto: 'Same as the project (default 0.4)',
+    subtitle: 'Converts MakerWorld profiles and Bambu Studio projects into Flash Studio projects for your FlashForge printer. Pick the model below.',
+    printerTitle: 'Printer', model: 'Model', nozzle: 'Nozzle', nozzleAuto: 'Same as the project (default 0.4)',
     processTitle: 'Print profile', recommended: 'recommended',
-    preserveTitle: "Keep the author's profile", preserveHelp: 'Picks the C5 profile with the same layer height as the project.',
-    forceTitle: 'Always use this C5 profile:',
+    preserveTitle: "Keep the author's profile", preserveHelp: 'Uses the printer Standard profile with the same layer height as the project and applies everything the author changed on top.',
+    forceTitle: 'Always use this profile:',
     keepAuthorTitle: "Apply the author's settings",
-    keepAuthorHelp: 'Walls, infill, supports, top/bottom, speeds and seam changed by the author. Temperatures, fans, retraction, tool change, prime tower and accelerations always stay at the C5 factory values.',
-    filamentTitle: 'Filaments', genericTitle: 'Generic', genericHelp: 'Generic PLA, Generic PETG, Generic PLA Silk… based on each filament type.',
+    keepAuthorHelp: 'Quality, strength (walls, infill, top/bottom), supports, speeds, seam and the other settings changed by the author. Temperatures, fans, retraction, prime tower and accelerations always stay at the printer factory values.',
+    filamentTitle: 'Filaments',
+    filamentHelp: "The author's project references Bambu filament profiles, which Flash Studio does not have. Each filament keeps the author's color and gets the profile for the same material (PLA, PLA Silk, PETG, TPU…). Swap in your own filament in the slicer.",
+    padTitle: 'Fill up to 4 filaments', padHelp: 'One per toolhead, like Flash Studio saves it on the Creator 5 (does not apply to the AD5X). Project colors do not change.',
+    genericTitle: 'Generic', genericHelp: 'Generic PLA, Generic PETG, Generic PLA Silk… based on each filament type. The AD5X has no generic profiles: it always gets the FlashForge ones.',
     brandTitle: 'FlashForge profiles', brandHelp: 'FlashForge PLA Basic, PLA Matte, PLA Silk, HS PLA, PETG Basic… when there is a match.',
-    padTitle: 'Fill up to 4 filaments', padHelp: 'One per toolhead, like Flash Studio saves it. Project colors do not change.',
     adjustTitle: 'Automatic adjustments', platesTitle: 'Reposition plates',
-    platesHelp: 'When the project was made for a different bed size (A1 mini, H2D, H2S…), moves each plate to the 256 × 256 mm C5 bed.',
+    platesHelp: 'When the project was made for a different bed size (A1 mini, H2D, H2S…), moves each plate to the bed of the chosen model.',
     excludeTitle: 'Enable “Exclude object”', excludeHelp: 'Lets you cancel a single part mid-print from the printer screen.',
     downloadTitle: 'Converted file download', downloadMethod: 'Method', dlStandard: 'Standard',
     dlForce: 'Force filename (Chrome API)', dlNative: 'Native HTML download',
@@ -35,9 +37,9 @@
     failed: 'A conversão falhou',
     notThreeMf: 'Escolha um arquivo .3mf',
     source: 'Origem', target: 'Destino', printer: 'Impressora', process: 'Perfil de processo',
-    filaments: 'Filamentos', slot: 'Cabeçote', preset: 'Perfil', color: 'Cor', from: 'No projeto original',
+    filaments: 'Filamentos', slot: 'Filamento', preset: 'Perfil', color: 'Cor', from: 'No projeto original',
     padded: '(completado)', authorSettings: 'Ajustes do autor aplicados', none: 'nenhum',
-    kept: 'Mantidos da C5 (dependem da máquina)', actions: 'Ajustes automáticos', open: 'Abra o arquivo no Flash Studio, confira e fatie.',
+    kept: 'Mantidos da impressora (dependem da máquina)', actions: 'Ajustes automáticos', open: 'Abra o arquivo no Flash Studio, confira e fatie.',
     layer: 'camada',
   } : {
     saved: 'Settings saved',
@@ -46,9 +48,9 @@
     failed: 'Conversion failed',
     notThreeMf: 'Choose a .3mf file',
     source: 'Source', target: 'Target', printer: 'Printer', process: 'Process profile',
-    filaments: 'Filaments', slot: 'Toolhead', preset: 'Profile', color: 'Color', from: 'In the original project',
+    filaments: 'Filaments', slot: 'Filament', preset: 'Profile', color: 'Color', from: 'In the original project',
     padded: '(filled)', authorSettings: "Author's settings applied", none: 'none',
-    kept: 'Kept from the C5 (machine dependent)', actions: 'Automatic adjustments', open: 'Open the file in Flash Studio, review and slice.',
+    kept: 'Kept from the printer (machine dependent)', actions: 'Automatic adjustments', open: 'Open the file in Flash Studio, review and slice.',
     layer: 'layer',
   };
 
@@ -73,6 +75,16 @@
     return r.json();
   }
 
+  // cada familia de modelos tem a sua pasta de perfis
+  async function loadIndex() {
+    try {
+      index = await loadJson('assets/ff/' + ffBrandModel(settings.printerModel).family + '/index.json');
+    } catch (e) {
+      console.error(e);
+      index = null;
+    }
+  }
+
   function machineNameFor(model, nozzle) {
     const n = nozzle === 'auto' ? '0.4' : nozzle;
     return `${model} ${n} nozzle`;
@@ -82,7 +94,7 @@
     const select = $('forcedLayerHeight');
     const machine = machineNameFor(settings.printerModel, settings.nozzle);
     const processes = (index?.processes || [])
-      .filter(p => p.compatiblePrinters.includes(machine))
+      .filter(p => p.compatiblePrinters.includes(machine) && p.standard !== false)
       .sort((a, b) => Number(a.layerHeight) - Number(b.layerHeight));
     select.replaceChildren(...processes.map(p => {
       const o = document.createElement('option');
@@ -94,13 +106,29 @@
     if ([...select.options].some(o => o.value === wanted)) select.value = wanted;
   }
 
+  // so os bicos que o modelo escolhido tem
+  function fillNozzleOptions() {
+    const select = $('nozzle');
+    const have = [...new Set((index?.machines || []).filter(m => m.model === settings.printerModel).map(m => m.nozzle))]
+      .sort((a, b) => Number(a) - Number(b));
+    [...select.options].forEach(o => { if (o.value !== 'auto') o.remove(); });
+    for (const n of have) {
+      const o = document.createElement('option');
+      o.value = n;
+      o.textContent = n + ' mm';
+      select.append(o);
+    }
+    if (settings.nozzle !== 'auto' && !have.includes(settings.nozzle)) settings.nozzle = 'auto';
+  }
+
   function render() {
     $('printerModel').value = settings.printerModel;
+    fillNozzleOptions();
     $('nozzle').value = settings.nozzle;
     document.querySelectorAll('input[name=printProfileMode]').forEach(r => { r.checked = r.value === settings.printProfileMode; });
     document.querySelectorAll('input[name=filamentPresetMode]').forEach(r => { r.checked = r.value === settings.filamentPresetMode; });
     $('keepAuthorSettings').checked = settings.keepAuthorSettings !== false;
-    $('padFilaments').checked = settings.padFilaments !== false;
+    $('padFilaments').checked = settings.padFilaments === true;
     $('fixPlatePositions').checked = settings.fixPlatePositions !== false;
     $('forceExcludeObject').checked = settings.forceExcludeObject === true;
     $('downloadMethod').value = resolveU1DownloadMethod(settings);
@@ -120,11 +148,16 @@
   }
 
   function bind() {
-    $('printerModel').addEventListener('change', e => { save({ printerModel: e.target.value }).then(fillLayerOptions); });
+    $('printerModel').addEventListener('change', async e => {
+      settings.printerModel = e.target.value;
+      await loadIndex();
+      fillNozzleOptions();
+      save({ printerModel: e.target.value, nozzle: settings.nozzle }).then(render);
+    });
     $('nozzle').addEventListener('change', e => { save({ nozzle: e.target.value }).then(fillLayerOptions); });
+    document.querySelectorAll('input[name=filamentPresetMode]').forEach(r => r.addEventListener('change', () => save({ filamentPresetMode: r.value })));
     $('forcedLayerHeight').addEventListener('change', e => save({ forcedLayerHeight: e.target.value, printProfileMode: 'force' }).then(render));
     document.querySelectorAll('input[name=printProfileMode]').forEach(r => r.addEventListener('change', () => save({ printProfileMode: r.value })));
-    document.querySelectorAll('input[name=filamentPresetMode]').forEach(r => r.addEventListener('change', () => save({ filamentPresetMode: r.value })));
     for (const id of ['keepAuthorSettings', 'padFilaments', 'fixPlatePositions', 'forceExcludeObject']) {
       $(id).addEventListener('change', e => save({ [id]: e.target.checked }));
     }
@@ -218,12 +251,12 @@
     showResult('', [el('p', {}, MSG.converting, ' ', file.name)]);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const { bytes: out, report } = await FFEngine.convertToFlashForge(bytes, settings, { JSZip, loadJson });
-      const suffix = settings.printerModel === 'Flashforge Creator 5 Pro' ? '-C5P.3mf' : '-C5.3mf';
+      const { bytes: out, report } = await FFEngine.convertProject(bytes, settings, { JSZip, loadJson });
+      const suffix = '-' + ffBrandModel(settings.printerModel).label.replace(/\s+/g, '') + '.3mf';
       const outName = file.name.replace(/\.3mf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + suffix;
       await downloadBytes(out, outName);
       showResult('ok', reportNodes(report, outName));
-      console.log('[C5 Converter] report', report);
+      console.log('[FF Converter] report', report);
     } catch (err) {
       console.error(err);
       showResult('err', [el('h3', {}, MSG.failed), el('p', {}, String(err?.message || err))]);
@@ -236,11 +269,13 @@
 
   (async () => {
     settings = await storage.get(FF_SETTING_DEFAULTS);
-    try {
-      index = await loadJson('assets/ff/index.json');
-    } catch (e) {
-      console.error(e);
-    }
+    $('printerModel').replaceChildren(...FF_BRAND.models.map(m => {
+      const o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = `${m.label} (${m.bed})`;
+      return o;
+    }));
+    await loadIndex();
     render();
     bind();
   })();

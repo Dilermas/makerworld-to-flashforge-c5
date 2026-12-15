@@ -1,0 +1,16 @@
+{
+ "default_bed_type": "",
+ "default_nozzle_volume_type": [
+  "Standard"
+ ],
+ "extruder_variant_list": [
+  "Direct Drive Standard"
+ ],
+ "flashforge_serial_number": "",
+ "ironing_expansion": "0",
+ "printer_agent": "",
+ "extruder_ams_count": [
+  "1#0|4#0",
+  ""
+ ]
+}

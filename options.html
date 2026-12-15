@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MakerWorld to FlashForge C5</title>
+  <title>MakerWorld to FlashForge</title>
   <link rel="icon" href="assets/icons/icon32.png">
   <link rel="stylesheet" href="options.css">
 </head>
@@ -11,8 +11,8 @@
   <header class="top">
     <img src="assets/icons/icon128.png" alt="" width="56" height="56">
     <div>
-      <h1>MakerWorld to FlashForge C5</h1>
-      <p class="sub" data-i18n="subtitle">Converte perfis do MakerWorld e projetos do Bambu Studio em projetos do Flash Studio para a Creator 5.</p>
+      <h1>MakerWorld to FlashForge</h1>
+      <p class="sub" data-i18n="subtitle">Converte perfis do MakerWorld e projetos do Bambu Studio em projetos do Flash Studio para a sua impressora FlashForge. Escolha o modelo abaixo.</p>
     </div>
     <span class="version" id="version"></span>
   </header>
@@ -22,20 +22,13 @@
       <h2 data-i18n="printerTitle">Impressora</h2>
       <div class="grid">
         <label class="field">
-          <span data-i18n="printerModel">Modelo</span>
-          <select id="printerModel">
-            <option value="Flashforge Creator 5">FlashForge Creator 5</option>
-            <option value="Flashforge Creator 5 Pro">FlashForge Creator 5 Pro</option>
-          </select>
+          <span data-i18n="model">Modelo</span>
+          <select id="printerModel"></select>
         </label>
         <label class="field">
           <span data-i18n="nozzle">Bico</span>
           <select id="nozzle">
             <option value="auto" data-i18n="nozzleAuto">Igual ao do projeto (padrão 0.4)</option>
-            <option value="0.25">0.25 mm</option>
-            <option value="0.4">0.4 mm</option>
-            <option value="0.6">0.6 mm</option>
-            <option value="0.8">0.8 mm</option>
           </select>
         </label>
       </div>
@@ -48,13 +41,13 @@
           <input type="radio" name="printProfileMode" value="preserve">
           <span>
             <b data-i18n="preserveTitle">Manter o perfil do autor</b> <em class="tag" data-i18n="recommended">recomendado</em><br>
-            <small data-i18n="preserveHelp">Escolhe o perfil da C5 com a mesma altura de camada do projeto.</small>
+            <small data-i18n="preserveHelp">Usa o perfil Standard da impressora com a mesma altura de camada do projeto e aplica por cima tudo o que o autor mudou.</small>
           </span>
         </label>
         <label class="radio">
           <input type="radio" name="printProfileMode" value="force">
           <span>
-            <b data-i18n="forceTitle">Sempre usar este perfil da C5:</b>
+            <b data-i18n="forceTitle">Sempre usar este perfil:</b>
             <select id="forcedLayerHeight"></select>
           </span>
         </label>
@@ -63,18 +56,19 @@
         <input type="checkbox" id="keepAuthorSettings">
         <span>
           <b data-i18n="keepAuthorTitle">Aplicar os ajustes do autor</b><br>
-          <small data-i18n="keepAuthorHelp">Paredes, preenchimento, suportes, topo/fundo, velocidades e costura que o autor mudou no projeto. Temperaturas, ventoinhas, retração, troca de cabeçote, torre de purga e acelerações ficam sempre com os valores de fábrica da C5.</small>
+          <small data-i18n="keepAuthorHelp">Qualidade, resistência (paredes, preenchimento, topo/fundo), suporte, velocidades, costura e demais ajustes que o autor mudou no projeto. Temperaturas, ventoinhas, retração, torre de purga e acelerações ficam sempre com os valores de fábrica da impressora.</small>
         </span>
       </label>
     </section>
 
     <section class="card">
       <h2 data-i18n="filamentTitle">Filamentos</h2>
+      <p class="help" data-i18n="filamentHelp">O projeto do autor cita perfis de filamento da Bambu, que o Flash Studio não tem. Cada filamento entra com a cor do autor e o perfil do mesmo material (PLA, PLA Silk, PETG, TPU…). Troque pelo seu filamento no fatiador.</p>
       <div class="radios">
         <label class="radio">
           <input type="radio" name="filamentPresetMode" value="generic">
           <span><b data-i18n="genericTitle">Genéricos</b> <em class="tag" data-i18n="recommended">recomendado</em><br>
-          <small data-i18n="genericHelp">Generic PLA, Generic PETG, Generic PLA Silk… conforme o tipo de cada filamento.</small></span>
+          <small data-i18n="genericHelp">Generic PLA, Generic PETG, Generic PLA Silk… conforme o tipo de cada filamento. A AD5X não tem perfis genéricos: nela entram sempre os da FlashForge.</small></span>
         </label>
         <label class="radio">
           <input type="radio" name="filamentPresetMode" value="flashforge">
@@ -85,7 +79,7 @@
       <label class="check">
         <input type="checkbox" id="padFilaments">
         <span><b data-i18n="padTitle">Completar até 4 filamentos</b><br>
-        <small data-i18n="padHelp">Um por cabeçote, como o Flash Studio grava. As cores do projeto não mudam.</small></span>
+        <small data-i18n="padHelp">Um por cabeçote, como o Flash Studio grava na Creator 5 (não se aplica à AD5X). As cores do projeto não mudam.</small></span>
       </label>
     </section>
 
@@ -94,7 +88,7 @@
       <label class="check">
         <input type="checkbox" id="fixPlatePositions">
         <span><b data-i18n="platesTitle">Reposicionar placas</b><br>
-        <small data-i18n="platesHelp">Quando o projeto foi feito para uma mesa de outro tamanho (A1 mini, H2D, H2S…), leva cada placa para a mesa de 256 × 256 mm da C5.</small></span>
+        <small data-i18n="platesHelp">Quando o projeto foi feito para uma mesa de outro tamanho (A1 mini, H2D, H2S…), leva cada placa para a mesa do modelo escolhido.</small></span>
       </label>
       <label class="check">
         <input type="checkbox" id="forceExcludeObject">
@@ -131,7 +125,7 @@
 
   <footer>
     <p data-i18n="footer1">Tudo roda no seu navegador: nenhum arquivo é enviado para servidor nenhum.</p>
-    <p><span data-i18n="footer2">Baseado na extensão</span> <a href="https://github.com/Dragon2203/makerworld-to-snapmaker-u1" target="_blank" rel="noopener">MakerWorld to Snapmaker U1</a> (Dragon2203, gwmeek, thadius83).</p>
+    <p><span data-i18n="footer2">Baseado na extensão</span> <a href="https://github.com/Dragon2203/makerworld-to-snapmaker-u1" target="_blank" rel="noopener">MakerWorld to Snapmaker U1</a> (Dragon2203, gwmeek, thadius83) e no fork MakerWorld to FlashForge C5.</p>
     <p data-i18n="footer3">Sempre confira o projeto no Flash Studio antes de imprimir.</p>
   </footer>
 

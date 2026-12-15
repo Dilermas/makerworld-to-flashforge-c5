@@ -5,7 +5,7 @@
 // Runs in MAIN world — wraps window.fetch to intercept MakerWorld's own
 // authenticated f3mf download requests so we inherit auth for free.
 
-console.log('[C5 injected] loaded');
+console.log('[FF injected] loaded');
 
 window.__ffModeActive = false;
 window.__ffCapturing  = false;
@@ -23,7 +23,7 @@ window.fetch = function (url, opts) {
 
     window.__ffCapturing = false;
 
-    console.log('[C5 injected] intercepted f3mf fetch:', url);
+    console.log('[FF injected] intercepted f3mf fetch:', url);
 
     p.then(async (resp) => {
       if (
@@ -32,7 +32,7 @@ window.fetch = function (url, opts) {
       ) {
         return;
       }
-      console.log('[C5 injected] f3mf status:', resp.status);
+      console.log('[FF injected] f3mf status:', resp.status);
       if (!resp.ok) {
         window.dispatchEvent(
           new CustomEvent(
@@ -77,7 +77,7 @@ window.fetch = function (url, opts) {
       const blobUrl = URL.createObjectURL(
         new Blob([buffer], { type: 'application/octet-stream' })
       );
-      console.log('[C5 injected] dispatching __ff_3mf');
+      console.log('[FF injected] dispatching __ff_3mf');
 
       window.dispatchEvent(
         new CustomEvent(
@@ -114,7 +114,7 @@ window.fetch = function (url, opts) {
       }
 
       console.error(
-        '[C5 injected] capture error:',
+        '[FF injected] capture error:',
         err
       );
 
@@ -306,7 +306,7 @@ XMLHttpRequest.prototype.send =
             );
 
           console.groupCollapsed(
-            '[C5 Download Capture] XMLHttpRequest · ' +
+            '[FF Download Capture] XMLHttpRequest · ' +
             `${this.status} · captured`
           );
 
@@ -376,7 +376,7 @@ XMLHttpRequest.prototype.send =
           }
 
           console.error(
-            '[C5 injected] XHR capture error:',
+            '[FF injected] XHR capture error:',
             err
           );
 
@@ -660,7 +660,7 @@ function refreshU1PrinterSwiper(
           );
         } catch (error) {
           console.warn(
-            '[C5 injected] Delayed printer Swiper refresh failed:',
+            '[FF injected] Delayed printer Swiper refresh failed:',
             error
           );
 
@@ -685,7 +685,7 @@ function refreshU1PrinterSwiper(
     );
   } catch (error) {
     console.warn(
-      '[C5 injected] Printer Swiper refresh failed:',
+      '[FF injected] Printer Swiper refresh failed:',
       error
     );
 
@@ -846,7 +846,7 @@ function repairU1PrinterSwiperVisibility(
           );
         } catch (error) {
           console.warn(
-            '[C5 injected] Delayed printer Swiper visibility repair failed:',
+            '[FF injected] Delayed printer Swiper visibility repair failed:',
             error
           );
 
@@ -871,7 +871,7 @@ function repairU1PrinterSwiperVisibility(
     );
   } catch (error) {
     console.warn(
-      '[C5 injected] Printer Swiper visibility repair failed:',
+      '[FF injected] Printer Swiper visibility repair failed:',
       error
     );
 
@@ -943,7 +943,7 @@ window.addEventListener('message', (e) => {
     e.data.__ffSetMode !== undefined
   ) {
     console.log(
-      '[C5 injected] mode set to',
+      '[FF injected] mode set to',
       e.data.__ffSetMode
     );
 
@@ -953,7 +953,7 @@ window.addEventListener('message', (e) => {
 
   if (e.data.__ffStartCapture) {
     console.log(
-      '[C5 injected] capture armed'
+      '[FF injected] capture armed'
     );
 
     u1CaptureGeneration +=

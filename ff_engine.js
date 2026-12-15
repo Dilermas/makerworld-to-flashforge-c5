@@ -14,12 +14,16 @@
 //   4. Geometria, pintura de cores, placas e objetos sao copiados como estao.
 
 (function (root) {
+  const BRAND = root.FF_BRAND ||
+    (typeof require === 'function' ? require('./ff_settings.js').FF_BRAND : null);
+  if (!BRAND) throw new Error('ff_settings.js was not loaded');
+
   'use strict';
 
   const ENGINE_VERSION = '1.0.0';
 
   const DEFAULT_OPTIONS = Object.freeze({
-    printerModel: 'Flashforge Creator 5', // ou 'Flashforge Creator 5 Pro'
+    printerModel: BRAND.defaultModel,
     nozzle: 'auto',                       // 'auto' | '0.25' | '0.4' | '0.6' | '0.8'
     printProfileMode: 'preserve',         // 'preserve' (camada do autor) | 'force'
     forcedLayerHeight: '0.20',
@@ -119,17 +123,17 @@
   // Leitura de perfis
   // ---------------------------------------------------------------------------
 
-  async function loadProfileData(loadJson, machineName, processName, filamentNames) {
-    const index = await loadJson('assets/ff/index.json');
-    const defaults = await loadJson('assets/ff/defaults.json');
+  async function loadProfileData(loadJson, assetRoot, machineName, processName, filamentNames) {
+    const index = await loadJson(assetRoot + 'index.json');
+    const defaults = await loadJson(assetRoot + 'defaults.json');
     const machineEntry = index.machines.find(m => m.name === machineName);
     const processEntry = index.processes.find(p => p.name === processName);
-    const machine = await loadJson('assets/ff/' + machineEntry.file);
-    const process = await loadJson('assets/ff/' + processEntry.file);
+    const machine = await loadJson(assetRoot + machineEntry.file);
+    const process = await loadJson(assetRoot + processEntry.file);
     const filaments = [];
     for (const name of filamentNames) {
       const entry = index.filaments.find(f => f.name === name);
-      filaments.push({ entry, flat: await loadJson('assets/ff/' + entry.file) });
+      filaments.push({ entry, flat: await loadJson(assetRoot + entry.file) });
     }
     return { index, defaults, machineEntry, processEntry, machine, process, filaments };
   }
@@ -146,7 +150,11 @@
         report.warnings.push(`O projeto foi feito para bico ${src} mm, que a ${model} não tem; usado bico 0.4 mm.`);
       }
     }
-    const machine = machines.find(m => m.nozzle === String(nozzle)) || machines.find(m => m.nozzle === '0.4');
+    let machine = machines.find(m => m.nozzle === String(nozzle));
+    if (!machine) {
+      machine = machines.find(m => m.nozzle === '0.4') || machines[0];
+      report.warnings.push(`A ${model} não tem bico ${nozzle} mm; usado bico ${machine.nozzle} mm.`);
+    }
     return machine;
   }
 
@@ -233,6 +241,23 @@
       } else if (base === 'Generic ABS') brand = 'Flashforge ABS Basic';
       else if (base === 'Generic ASA') brand = 'Flashforge ASA Basic';
       if (brand && find(brand)) return { name: find(brand).name, fallback };
+    }
+
+    if (!find('Generic PLA')) {
+      // maquina que so tem perfis da marca FlashForge (AD5X)
+      let brand = 'Flashforge PLA Basic';
+      if (base === 'Generic PLA' || base === 'Generic PLA Silk') {
+        brand = /silk/i.test(name) || t === 'SILK' ? 'Flashforge PLA Silk'
+          : (FLASHFORGE_PLA_BY_KEYWORD.find(([re]) => re.test(name)) || [null, 'Flashforge PLA Basic'])[1];
+      } else if (base === 'Generic PLA-CF') brand = 'Flashforge PLA-CF';
+      else if (base === 'Generic PETG-CF') brand = 'Flashforge PETG-CF';
+      else if (base === 'Generic PETG') brand = /\b(hs|hf|high.?speed)\b/i.test(name) || /HF/.test(t) ? 'Flashforge HS PETG' : 'Flashforge PETG Pro';
+      else if (base === 'Generic ABS') brand = 'Flashforge ABS Basic';
+      else if (base === 'Generic ASA') brand = 'Flashforge ASA Basic';
+      else if (/^Generic TPU/.test(base)) brand = 'Flashforge TPU 95A';
+      else fallback = true;                  // PA, HIPS, PVA, BVOH: sem perfil nesta maquina
+      const foundBrand = find(brand) || find('Flashforge PLA Basic') || compatible[0];
+      return { name: foundBrand.name, fallback: fallback || !find(brand) };
     }
 
     const found = find(base) || find('Generic PLA') || compatible[0];
@@ -398,7 +423,7 @@
     ].filter(l => l !== null).join('\n');
   }
 
-  function rewriteModelSettings(xml, filamentCount, extruderMap) {
+  function rewriteModelSettings(xml, filamentCount, extruderMap, singleNozzle) {
     let out = xml;
     // remapeia filamento de objetos/partes (so quando houve juncao de filamentos)
     if (extruderMap) {
@@ -416,9 +441,12 @@
         .replace(/\s*<metadata\s+key="filament_nozzle_maps"\s+value="[^"]*"\s*\/>/g, '');
       if (/<metadata\s+key="filament_map_mode"/.test(b)) {
         b = b.replace(/(<metadata\s+key="filament_map_mode"\s+value=")[^"]*("\s*\/>)/, `$1Auto For Flush$2`);
-        b = b.replace(/(<metadata\s+key="filament_map_mode"[^>]*\/>)/, `$1\n    <metadata key="filament_maps" value="${maps}"/>`);
+        // maquina de um bico so (AD5X): a janela nao grava o mapa de filamentos por cabecote
+        if (!singleNozzle) b = b.replace(/(<metadata\s+key="filament_map_mode"[^>]*\/>)/, `$1\n    <metadata key="filament_maps" value="${maps}"/>`);
       } else {
-        b = b.replace(/(<metadata\s+key="locked"[^>]*\/>)/, `$1\n    <metadata key="filament_map_mode" value="Auto For Flush"/>\n    <metadata key="filament_maps" value="${maps}"/>`);
+        b = singleNozzle
+          ? b.replace(/(<metadata\s+key="locked"[^>]*\/>)/, `$1\n    <metadata key="filament_map_mode" value="Auto For Flush"/>`)
+          : b.replace(/(<metadata\s+key="locked"[^>]*\/>)/, `$1\n    <metadata key="filament_map_mode" value="Auto For Flush"/>\n    <metadata key="filament_maps" value="${maps}"/>`);
       }
       return `<plate>${b}</plate>`;
     });
@@ -429,10 +457,14 @@
   // Conversao principal
   // ---------------------------------------------------------------------------
 
-  async function convertToFlashForge(inputBytes, userOptions, env) {
+  async function convertProject(inputBytes, userOptions, env) {
     const JSZip = env.JSZip;
     const loadJson = env.loadJson;
     const options = { ...DEFAULT_OPTIONS, ...(userOptions || {}) };
+    const modelInfo = BRAND.models.find(m => m.id === options.printerModel);
+    if (!modelInfo) throw new Error(`Impressora desconhecida: ${options.printerModel}`);
+    const modelLabel = modelInfo.label;
+    const assetRoot = 'assets/ff/' + modelInfo.family + '/';
     const report = {
       engineVersion: ENGINE_VERSION,
       warnings: [],
@@ -451,7 +483,7 @@
     if (settingsFile) {
       source = JSON.parse(await settingsFile.async('string'));
     } else {
-      report.warnings.push('O 3MF não tem configurações de impressão (não veio do Bambu Studio/MakerWorld); usados só os perfis de fábrica da C5.');
+      report.warnings.push(`O 3MF não tem configurações de impressão (não veio do Bambu Studio/MakerWorld); usados só os perfis de fábrica da ${modelLabel}.`);
     }
     report.source = {
       printer: String(source.printer_settings_id || source.printer_model || ''),
@@ -460,7 +492,7 @@
       application: '',
     };
 
-    const index = await loadJson('assets/ff/index.json');
+    const index = await loadJson(assetRoot + 'index.json');
     const machineEntry = chooseMachine(index, options, source, report);
     const processEntry = chooseProcess(index, machineEntry.name, options, source, report);
 
@@ -470,18 +502,25 @@
     const srcTypes = Array.isArray(source.filament_type) ? source.filament_type : [];
     const srcNames = Array.isArray(source.filament_settings_id) ? source.filament_settings_id : [];
     const extruderCount = machineEntry.extruders || 4;
+    const singleNozzle = extruderCount === 1;            // AD5X: um bico, cores pelo IFS
+    const slotCount = singleNozzle ? (machineEntry.slots || 4) : extruderCount;
 
     const filamentPlan = srcColors.map((color, i) => {
       const choice = chooseFilamentName(index, machineEntry, srcTypes[i] || 'PLA', srcNames[i] || '', options.filamentPresetMode);
       if (choice.fallback) {
-        report.warnings.push(`Filamento ${i + 1} (${srcNames[i] || srcTypes[i] || '?'}) sem equivalente direto na C5; usado ${choice.name}.`);
+        report.warnings.push(`Filamento ${i + 1} (${srcNames[i] || srcTypes[i] || '?'}) sem equivalente direto na ${modelLabel}; usado ${choice.name}.`);
       }
       return { color: String(color).toUpperCase().slice(0, 7), preset: choice.name, source: srcNames[i] || '', type: srcTypes[i] || '' };
     });
-    if (filamentPlan.length > extruderCount) {
-      report.warnings.push(`O projeto usa ${filamentPlan.length} cores e a Creator 5 tem ${extruderCount} cabeçotes. Todas as cores foram mantidas; o Flash Studio agrupa as cores extras nos cabeçotes (vai precisar trocar filamento durante a impressão). Confira o agrupamento antes de imprimir.`);
+    if (filamentPlan.length > slotCount) {
+      if (singleNozzle) {
+        report.warnings.push(`O projeto usa ${filamentPlan.length} cores e o IFS da ${modelLabel} tem ${slotCount} entradas. Todas as cores foram mantidas; no Flash Studio, junte cores ou planeje a troca de filamento durante a impressão.`);
+      } else {
+        report.warnings.push(`O projeto usa ${filamentPlan.length} cores e a ${modelLabel} tem ${extruderCount} cabeçotes. Todas as cores foram mantidas; o Flash Studio agrupa as cores extras nos cabeçotes (vai precisar trocar filamento durante a impressão). Confira o agrupamento antes de imprimir.`);
+      }
     }
-    if (options.padFilaments && filamentPlan.length < extruderCount) {
+    // completar filamentos so faz sentido com um cabecote por cor
+    if (options.padFilaments && !singleNozzle && filamentPlan.length < extruderCount) {
       const palette = ['#FFFFFF', '#000000', '#898989', '#C12E1F', '#0A2989', '#FEC600'];
       const used = new Set(filamentPlan.map(f => f.color));
       const extraColors = palette.filter(c => !used.has(c));
@@ -490,7 +529,7 @@
       }
     }
 
-    const data = await loadProfileData(loadJson, machineEntry.name, processEntry.name, filamentPlan.map(f => f.preset));
+    const data = await loadProfileData(loadJson, assetRoot, machineEntry.name, processEntry.name, filamentPlan.map(f => f.preset));
     const meta = index.generatedFrom || {};
 
     // ---------------- base: padrao do Flash Studio + maquina + processo
@@ -539,7 +578,7 @@
       const srcTowerWidth = num(source.prime_tower_width);
       const dstTowerWidth = num(combined.prime_tower_width);
       if (srcColors.length > 1 && Number.isFinite(srcTowerWidth) && Number.isFinite(dstTowerWidth) && srcTowerWidth < dstTowerWidth - 10) {
-        report.warnings.push(`O autor usou uma torre de purga de ${srcTowerWidth} mm de largura; a da Creator 5 tem ${dstTowerWidth} mm e ficou na posição que ele escolheu. Se o Flash Studio acusar conflito com a peça, arraste a torre para um canto livre.`);
+        report.warnings.push(`O autor usou uma torre de purga de ${srcTowerWidth} mm de largura; a da ${modelLabel} tem ${dstTowerWidth} mm e ficou na posição que ele escolheu. Se o Flash Studio acusar conflito com a peça, arraste a torre para um canto livre.`);
       }
     }
 
@@ -552,7 +591,11 @@
     }
     if (num(combined.raft_first_layer_expansion) < 0) {
       combined.raft_first_layer_expansion = base.raft_first_layer_expansion;
-      report.actions.push('Expansão negativa da 1ª camada da balsa voltou ao padrão da C5.');
+      report.actions.push(`Expansão negativa da 1ª camada da balsa voltou ao padrão da ${modelLabel}.`);
+    }
+    if (num(combined.tree_support_wall_count) < 0) {
+      combined.tree_support_wall_count = base.tree_support_wall_count;
+      report.actions.push(`Paredes do suporte em árvore em "automático" (valor que o Flash Studio não aceita): voltou ao padrão da ${modelLabel}.`);
     }
     if (options.forceExcludeObject) {
       combined.exclude_object = '1';
@@ -611,7 +654,13 @@
       && k in base && !sameValue(combined[k], base[k]));
     const n = data.filaments.length;
     combined.different_settings_to_system = [processChanged.sort().join(';'), ...Array(n).fill(''), ''];
-    combined.inherits_group = ['', ...Array(n).fill(''), ''];
+    if (singleNozzle) {
+      // na AD5X a janela do Flash Studio nao grava estas listas quando estao vazias
+      if (!processChanged.length) delete combined.different_settings_to_system;
+      delete combined.inherits_group;
+    } else {
+      combined.inherits_group = ['', ...Array(n).fill(''), ''];
+    }
 
     // ordem das chaves igual a do Flash Studio
     const ordered = {};
@@ -636,14 +685,14 @@
       const moved = repositionPlates(modelXml, modelSettingsXml, sourceArea, targetArea, report);
       if (moved) {
         modelXml = moved;
-        report.actions.push(`Placas reposicionadas da mesa de origem para a mesa da Creator 5 (${report.plates.movedPlates} placa(s)).`);
+        report.actions.push(`Placas reposicionadas da mesa de origem para a mesa da ${modelLabel} (${report.plates.movedPlates} placa(s)).`);
       }
       if (report.plates && report.plates.skippedPlates.length) {
         report.warnings.push(`Placas não reposicionadas (confira no Flash Studio): ${report.plates.skippedPlates.join(', ')}`);
       }
     }
     if (sourceArea && targetArea && (sourceArea.width > targetArea.width + 0.5 || sourceArea.height > targetArea.height + 0.5)) {
-      report.warnings.push(`A mesa de origem (${sourceArea.width}x${sourceArea.height} mm) é maior que a da C5 (${targetArea.width}x${targetArea.height} mm); confira se as peças cabem.`);
+      report.warnings.push(`A mesa de origem (${sourceArea.width}x${sourceArea.height} mm) é maior que a da ${modelLabel} (${targetArea.width}x${targetArea.height} mm); confira se as peças cabem.`);
     }
     // Impressao "objeto por objeto": o cabecote da C5 precisa de muito mais folga
     // entre pecas que uma Bambu. Nao muda a escolha do autor, so avisa.
@@ -654,11 +703,11 @@
       const projectByObject = String(combined.print_sequence) === 'by object';
       if (byObjectPlates.length || projectByObject) {
         const where = byObjectPlates.length ? `placa(s) ${byObjectPlates.join(', ')}` : 'o projeto';
-        report.warnings.push(`${where[0].toUpperCase()}${where.slice(1)} usa impressão "objeto por objeto". A Creator 5 precisa de ${combined.extruder_clearance_radius || 92} mm de folga entre peças nesse modo; se o Flash Studio acusar peças próximas demais, use "Organizar" nessa placa ou mude para "Por camada".`);
+        report.warnings.push(`${where[0].toUpperCase()}${where.slice(1)} usa impressão "objeto por objeto". A ${modelLabel} precisa de ${combined.extruder_clearance_radius || 92} mm de folga entre peças nesse modo; se o Flash Studio acusar peças próximas demais, use "Organizar" nessa placa ou mude para "Por camada".`);
       }
     }
     modelXml = rewriteModelHeader(modelXml, meta);
-    if (modelSettingsXml) modelSettingsXml = rewriteModelSettings(modelSettingsXml, n, null);
+    if (modelSettingsXml) modelSettingsXml = rewriteModelSettings(modelSettingsXml, n, null, singleNozzle);
 
     const out = new JSZip();
     const removed = [];
@@ -682,7 +731,7 @@
     return { bytes, report, settings: ordered };
   }
 
-  const api = { ENGINE_VERSION, DEFAULT_OPTIONS, convertToFlashForge, isBlockedKey, chooseFilamentName };
+  const api = { ENGINE_VERSION, DEFAULT_OPTIONS, convertProject, isBlockedKey, chooseFilamentName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FFEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

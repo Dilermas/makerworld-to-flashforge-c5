@@ -255,7 +255,7 @@ function logU1OutputDownloadReportSafe(
     }
   } catch (reportError) {
     console.warn(
-      '[C5 Extension] Could not log output download report:',
+      '[FF Extension] Could not log output download report:',
       reportError
     );
   }
@@ -447,7 +447,7 @@ async function downloadU1Output({
             if (downloadMethod === 'native-html') {
               // A native Blob download suggests the filename without
               // competing with download-manager extensions. Keep the link
-              // detached: injected.js blocks connected download links in C5 mode.
+              // detached: injected.js blocks connected download links in conversion mode.
               const link = document.createElement('a');
               link.href = outUrl;
               link.download = filename;
