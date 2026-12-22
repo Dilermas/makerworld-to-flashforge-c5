@@ -24,6 +24,7 @@ para abrir no Flash Studio. A escolha fica salva.
 | Parte do projeto | O que acontece |
 | --- | --- |
 | Peças, pintura de cores, placas, objetos, modificadores, ajustes por objeto | Copiados como estão |
+| Texto 3D criado pelo autor no Bambu Studio | Continua igual e abre na ferramenta de texto do Flash Studio para editar |
 | Impressora | O modelo escolhido, com o mesmo bico do projeto quando o modelo tem esse bico (senão 0.4) |
 | Perfil de processo | Perfil Standard do modelo com a altura de camada mais próxima da do autor |
 | Ajustes do autor (qualidade, paredes, preenchimento, suporte, topo/fundo, velocidades, costura…) | Aplicados por cima do perfil de fábrica |
@@ -86,6 +87,7 @@ manifest.json            extensão (Chrome/Edge/Brave)
 content.js, injected.js  integração com o MakerWorld (herdado do U1)
 converter.js             etapas, diagnóstico e erros
 ff_engine.js             motor de conversão (sem DOM; roda no navegador e no Node)
+mw_text.js               texto 3D do Bambu Studio -> texto editável no fatiador
 ff_settings.js           configurações padrão e a lista de modelos (FF_BRAND)
 options.*, popup.*       configurações, escolha do modelo e conversão local
 assets/ff/<família>/     perfis de fábrica de cada família de modelos, no formato de projeto do Flash Studio
